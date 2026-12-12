@@ -2244,10 +2244,10 @@ index 00000000..1879f2dc
 \ No newline at end of file
 diff --git c/libfprint/drivers/goodixtls/goodix.c w/libfprint/drivers/goodixtls/goodix.c
 new file mode 100644
-index 00000000..c190dbee
+index 00000000..0c24b371
 --- /dev/null
 +++ w/libfprint/drivers/goodixtls/goodix.c
-@@ -0,0 +1,1446 @@
+@@ -0,0 +1,1453 @@
 +// Goodix Tls driver for libfprint
 +
 +// Copyright (C) 2021 Alexander Meiler <alex.meiler@protonmail.com>
@@ -2570,6 +2570,12 @@ index 00000000..c190dbee
 +      return;
 +  }
 +
++  /* The packet is complete: drop the buffer before handling it. A handler
++   * can run the main loop (libgusb's synchronous transfers do), and the
++   * device can be closed, or the next packet start, before it returns. */
++  g_clear_pointer(&priv->data, g_free);
++  priv->length = 0;
++
 +  switch (flags) {
 +    case GOODIX_FLAGS_MSG_PROTOCOL:
 +        fp_dbg("Got protocol msg");
@@ -2594,9 +2600,6 @@ index 00000000..c190dbee
 +      fp_warn("Unknown flags: 0x%02x", flags);
 +      break;
 +  }
-+
-+  g_clear_pointer(&priv->data, g_free);
-+  priv->length = 0;
 +}
 +
 +void goodix_receive_data_cb(FpiUsbTransfer *transfer, FpDevice *dev,
@@ -2625,9 +2628,13 @@ index 00000000..c190dbee
 +    return;
 +  }
 +
-+  goodix_receive_pack(dev, transfer->buffer, transfer->actual_length);
-+
++  /* Keep a read pending while this packet is handled: a handler can run
++   * the main loop (libgusb's synchronous transfers do, and fprintd does
++   * when a client goes away), and a reply that arrives meanwhile must not
++   * wait for this callback to return. */
 +  goodix_receive_data(dev);
++
++  goodix_receive_pack(dev, transfer->buffer, transfer->actual_length);
 +}
 +
 +void goodix_receive_timeout_cb(FpDevice *dev, gpointer user_data) {
