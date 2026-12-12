@@ -4217,7 +4217,7 @@ index 00000000..c0ce0703
 +                            GPtrArray* templates, gint* match, GError** error);
 diff --git c/libfprint/drivers/goodixtls/goodix52xd.c w/libfprint/drivers/goodixtls/goodix52xd.c
 new file mode 100644
-index 00000000..ddb7a52c
+index 00000000..084c03f0
 --- /dev/null
 +++ w/libfprint/drivers/goodixtls/goodix52xd.c
 @@ -0,0 +1,1323 @@
@@ -4349,7 +4349,7 @@ index 00000000..ddb7a52c
 +
 +  fp_dbg("Device firmware: \"%s\"", firmware);
 +
-+  if (strcmp(firmware, GOODIX_52XD_FIRMWARE_VERSION)) {
++  if (strcmp(firmware, GOODIX_52XD_FIRMWARE_VERSION) && strcmp(firmware, "GFUSB_GM168SEC_APP_10034")) {
 +    g_set_error(&error, G_IO_ERROR, G_IO_ERROR_INVALID_DATA,
 +                "Invalid device firmware: \"%s\"", firmware);
 +    fpi_ssm_mark_failed(user_data, error);
