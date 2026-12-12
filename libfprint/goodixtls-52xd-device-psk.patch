@@ -1213,10 +1213,10 @@ index 00000000..55baab92
 \ No newline at end of file
 diff --git c/libfprint/drivers/goodixtls/engine/winapi.c w/libfprint/drivers/goodixtls/engine/winapi.c
 new file mode 100644
-index 00000000..80aabcd3
+index 00000000..1879f2dc
 --- /dev/null
 +++ w/libfprint/drivers/goodixtls/engine/winapi.c
-@@ -0,0 +1,1012 @@
+@@ -0,0 +1,1024 @@
 +/* SPDX-License-Identifier: LGPL-2.1-or-later */
 +/* The Windows functions GoodixEngineAdapter.dll imports, implemented on
 + * Linux with the Windows x64 calling convention. Everything the engine does
@@ -1890,6 +1890,16 @@ index 00000000..80aabcd3
 +    return !pthread_cond_timedwait(cv_get(cv), cs_get(cs), &ts);
 +}
 +
++/* Slim reader/writer locks, exclusive mode only: the 8-byte SRWLOCK holds a
++ * pointer, like a critical section's first field (SRWLOCK_INIT is zero). */
++static WINAPI void w_AcquireSRWLockExclusive(void* l) { pthread_mutex_lock(cs_get(l)); }
++static WINAPI void w_ReleaseSRWLockExclusive(void* l) { pthread_mutex_unlock(cs_get(l)); }
++static WINAPI BOOL w_SleepConditionVariableSRW(void* cv, void* l, DWORD ms, DWORD flags)
++{
++    (void) flags;
++    return w_SleepConditionVariableCS(cv, l, ms);
++}
++
 +/* Interlocked singly-linked lists (used by the CRT). */
 +static pthread_mutex_t slist_lock = PTHREAD_MUTEX_INITIALIZER;
 +static WINAPI void w_InitializeSListHead(void* h) { memset(h, 0, 16); }
@@ -2129,6 +2139,7 @@ index 00000000..80aabcd3
 +    abort();
 +}
 +static WINAPI void w_RtlUnwindEx(void) { fprintf(stderr, "goodix-engine: RtlUnwindEx\n"); abort(); }
++static WINAPI void w_RtlUnwind(void) { fprintf(stderr, "goodix-engine: RtlUnwind\n"); abort(); }
 +static WINAPI void w_RtlCaptureContext(void* ctx) { memset(ctx, 0, 1232); }
 +static WINAPI void* w_RtlLookupFunctionEntry(uint64_t pc, uint64_t* base, void* h) { (void) pc; (void) h; if (base) *base = 0; return NULL; }
 +static WINAPI void* w_RtlVirtualUnwind(void) { return NULL; }
@@ -2203,6 +2214,7 @@ index 00000000..80aabcd3
 +    E(RtlLookupFunctionEntry), E(RtlVirtualUnwind), E(UnhandledExceptionFilter),
 +    E(TerminateProcess), E(IsProcessorFeaturePresent), E(InitializeConditionVariable),
 +    E(WakeAllConditionVariable), E(SleepConditionVariableCS),
++    E(AcquireSRWLockExclusive), E(ReleaseSRWLockExclusive), E(SleepConditionVariableSRW), E(RtlUnwind),
 +    /* ADVAPI32 */
 +    E(RegOpenCurrentUser), E(EventUnregister), E(EventRegister), E(RegSetValueExW),
 +    E(RegQueryValueExW), E(RegOpenKeyExW), E(RegCreateKeyExW), E(LookupAccountNameW),
