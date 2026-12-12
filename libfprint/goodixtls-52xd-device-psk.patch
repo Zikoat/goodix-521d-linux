@@ -2244,10 +2244,10 @@ index 00000000..1879f2dc
 \ No newline at end of file
 diff --git c/libfprint/drivers/goodixtls/goodix.c w/libfprint/drivers/goodixtls/goodix.c
 new file mode 100644
-index 00000000..0c24b371
+index 00000000..08348435
 --- /dev/null
 +++ w/libfprint/drivers/goodixtls/goodix.c
-@@ -0,0 +1,1453 @@
+@@ -0,0 +1,1457 @@
 +// Goodix Tls driver for libfprint
 +
 +// Copyright (C) 2021 Alexander Meiler <alex.meiler@protonmail.com>
@@ -3270,7 +3270,11 @@ index 00000000..0c24b371
 +      fpi_device_goodixtls_get_instance_private(self);
 +
 +  if (priv->timeout) g_source_destroy(priv->timeout);
-+  g_free(priv->data);
++  /* A read still in flight must neither free priv->data again nor feed this
++   * session's leftovers into the next one. */
++  priv->read_gen++;
++  g_clear_pointer(&priv->data, g_free);
++  priv->length = 0;
 +  g_cancellable_cancel(priv->transfer_cancel_tkn);
 +  goodix_shutdown_tls(dev, error);
 +
@@ -4236,10 +4240,10 @@ index 00000000..c0ce0703
 +                            GPtrArray* templates, gint* match, GError** error);
 diff --git c/libfprint/drivers/goodixtls/goodix52xd.c w/libfprint/drivers/goodixtls/goodix52xd.c
 new file mode 100644
-index 00000000..084c03f0
+index 00000000..c7679ada
 --- /dev/null
 +++ w/libfprint/drivers/goodixtls/goodix52xd.c
-@@ -0,0 +1,1323 @@
+@@ -0,0 +1,1324 @@
 +// Goodix Tls driver for libfprint
 +
 +// Copyright (C) 2021 Alexander Meiler <alex.meiler@protonmail.com>
@@ -5271,7 +5275,8 @@ index 00000000..084c03f0
 +static void write_sensor_complete(FpDevice *dev, gpointer user_data, GError *error) 
 +{
 +    if (error) {
-+        fp_err("failed to scan: %s (code: %d)", error->message, error->code);
++        /* End the scan, so a pending deactivation can finish. */
++        fpi_ssm_mark_failed(user_data, error);
 +        return;
 +    }
 +    scan_get_img(dev, user_data);
